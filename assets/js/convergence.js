@@ -5,8 +5,8 @@
  * behaviour). An attractor appears, agents commit at different times according
  * to their own susceptibility, and the crowd resolves into five streams that
  * merge at a node and leave along one teal trajectory (the emergent outcome).
- * Then they release back into individual behaviour and the cycle repeats with a
- * new seed.
+ * The timeline plays once: after convergence the streams keep flowing through
+ * the node indefinitely rather than releasing and looping.
  *
  * No dependencies. One rAF loop, typed arrays, no per-frame allocation.
  */
@@ -25,12 +25,10 @@
   var TEAL_AGENT = 'rgba(64, 196, 178, 0.95)';
 
   // ---- Timeline (seconds) ----
-  var CYCLE = 14;
   var COMMIT_START = 3.6;   // earliest commitment
   var COMMIT_SPREAD = 3.4;  // latest agent commits COMMIT_SPREAD later
   var COMMIT_RAMP = 1.6;
   var BAR_START = 7.8, BAR_END = 9.6;
-  var RELEASE_START = 11.4, RELEASE_END = 12.8;
 
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
@@ -42,7 +40,7 @@
 
   var pointerX = -1e4, pointerY = -1e4;
   var running = false, visible = true, inView = true;
-  var lastTime = 0, simTime = 0, cycleIndex = 0, seed = Math.random() * 1000;
+  var lastTime = 0, simTime = 0, seed = Math.random() * 1000;
 
   // Small deterministic-ish helpers
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
@@ -91,7 +89,7 @@
     }
   }
 
-  // Each agent's individual character; re-rolled every cycle so no two cycles match.
+  // Each agent's individual character.
   function reroll(i) {
     spd[i] = (0.35 + Math.random() * 0.75);
     susc[i] = Math.random();
@@ -110,10 +108,9 @@
   }
 
   function step(dt, t) {
-    var p = t % CYCLE;
+    var p = t; // single pass: once converged, the state holds and the streams keep flowing
     var k = dt * 60; // normalise to 60fps units
     var barLen = smooth(BAR_START, BAR_END, p);
-    var release = 1 - smooth(RELEASE_START, RELEASE_END, p);
     var exitX = W + 12;
     var R = 120 * scale, R2 = R * R;
     var steerRate = 1 - Math.pow(1 - 0.075, k);
@@ -123,7 +120,7 @@
 
       // Commitment: susceptible agents commit first.
       var cStart = COMMIT_START + (1 - susc[i]) * COMMIT_SPREAD;
-      var c = smooth(cStart, cStart + COMMIT_RAMP, p) * release;
+      var c = smooth(cStart, cStart + COMMIT_RAMP, p);
 
       // Individual behaviour: wander on the field.
       var a = fieldAngle(px, py, t, phase[i]);
@@ -189,7 +186,7 @@
 
       x[i] = px; y[i] = py;
     }
-    return { p: p, barLen: barLen, release: release };
+    return { p: p, barLen: barLen };
   }
 
   function draw(state) {
@@ -212,7 +209,7 @@
     ctx.fill();
 
     // The outcome: node + trajectory.
-    var vis = state.barLen * state.release;
+    var vis = state.barLen;
     if (vis > 0.002) {
       var endX = nodeX + (W + 20 - nodeX) * state.barLen;
       ctx.globalAlpha = vis;
@@ -224,7 +221,7 @@
       ctx.lineTo(endX, nodeY);
       ctx.stroke();
     }
-    var nodeVis = smooth(COMMIT_START + 1, BAR_START, state.p) * state.release;
+    var nodeVis = smooth(COMMIT_START + 1, BAR_START, state.p);
     if (nodeVis > 0.002) {
       var pulse = 1 + Math.sin(simTime * 3.2) * 0.12;
       ctx.globalAlpha = nodeVis * 0.18;
@@ -246,13 +243,6 @@
     lastTime = now;
     simTime += dt;
 
-    var c = Math.floor(simTime / CYCLE);
-    if (c !== cycleIndex) {
-      cycleIndex = c;
-      seed = Math.random() * 1000;
-      for (var i = 0; i < N; i++) reroll(i);
-    }
-
     draw(step(dt, simTime));
     requestAnimationFrame(frame);
   }
@@ -269,7 +259,7 @@
   }
 
   // Reduced motion: simulate quietly to the converged moment and leave one still frame.
-  // Also used for review: append #t=<seconds> to the URL to freeze on that moment of the cycle.
+  // Also used for review: append #t=<seconds> to the URL to freeze on that moment of the timeline.
   var frozenAt = (function () {
     var m = /[#&]t=([\d.]+)/.exec(location.hash);
     return m ? parseFloat(m[1]) : null;
