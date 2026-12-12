@@ -1,0 +1,171 @@
+:root {
+  --navy: #0F1B2D;
+  --navy-2: #13223A;
+  --teal: #2A9D8F;
+  --teal-dark: #1F7A6F;
+  --grey: #F4F5F7;
+  --muted: #A9B4C4; /* muted text on navy: 8.6:1 */
+  --white: #FFFFFF;
+  --font: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --pad: clamp(1.25rem, 4vw, 3.5rem);
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html, body { margin: 0; }
+
+body {
+  background: var(--navy);
+  color: var(--white);
+  font-family: var(--font);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+a { color: inherit; }
+
+:focus-visible {
+  outline: 2px solid var(--teal);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+
+/* ---------- Hero ---------- */
+
+.hero {
+  position: relative;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  grid-template-columns: minmax(0, 1fr);
+  padding: var(--pad);
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.hero__canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  display: block;
+}
+
+/* No-JS fallback: a still of the converged mark, large and faint. */
+.hero::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  right: -4vw;
+  top: 50%;
+  width: min(70vw, 900px);
+  aspect-ratio: 140 / 120;
+  transform: translateY(-50%);
+  background: url("../img/mark-reversed.svg") no-repeat center / contain;
+  opacity: 0.18;
+}
+.js .hero::before { display: none; }
+
+/* Scrim to keep text legible over the busiest part of the animation. */
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(120% 90% at 0% 100%, rgba(15, 27, 45, 0.88) 0%, rgba(15, 27, 45, 0.55) 40%, rgba(15, 27, 45, 0) 70%);
+}
+
+.brand__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.9rem;
+  text-decoration: none;
+  color: var(--white);
+}
+
+.brand__mark {
+  width: 46px;
+  height: auto;
+  color: var(--white);
+}
+
+.brand__word {
+  font-size: 1.05rem;
+  font-weight: 500;
+  letter-spacing: 0.3em;
+  /* letter-spacing adds trailing space; pull it back so the link box is tight */
+  margin-right: -0.3em;
+}
+
+.hero__content {
+  align-self: end;
+  max-width: 46rem;
+  padding-bottom: clamp(1rem, 6vh, 5rem);
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.5rem, 6.4vw, 5.25rem);
+  line-height: 1.02;
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  text-wrap: balance;
+}
+
+.hero__lede {
+  margin: 1.4rem 0 2.2rem;
+  max-width: 32rem;
+  font-size: clamp(1.05rem, 1.6vw, 1.3rem);
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 48px;
+  padding: 0.8rem 1.4rem;
+  border-radius: 999px;
+  background: var(--teal-dark); /* white on #1F7A6F = 5.3:1 */
+  color: var(--white);
+  font-weight: 500;
+  font-size: 1rem;
+  text-decoration: none;
+  transition: background-color 160ms ease, transform 160ms ease;
+}
+.button:hover { background: #196B61; transform: translateY(-1px); }
+.button:active { transform: translateY(0); }
+
+/* ---------- Footer ---------- */
+
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.75rem 2rem;
+  padding: 1.5rem var(--pad);
+  background: var(--navy-2);
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.footer a { text-decoration: none; }
+.footer a:hover { color: var(--white); text-decoration: underline; }
+
+/* ---------- Small screens ---------- */
+
+@media (max-width: 640px) {
+  .brand__mark { width: 38px; }
+  .brand__word { font-size: 0.95rem; }
+  .hero::after {
+    background: linear-gradient(to top, rgba(15, 27, 45, 0.92) 0%, rgba(15, 27, 45, 0.6) 45%, rgba(15, 27, 45, 0) 70%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .button { transition: none; }
+}
