@@ -34,7 +34,7 @@
   var finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
 
   var W = 0, H = 0, dpr = 1, scale = 1;
-  var nodeX = 0, nodeY = 0, laneGap = 0;
+  var nodeX = 0, nodeY = 0, laneGap = 0, approach = 1;
   var N = 0;
   var x, y, vx, vy, spd, susc, lane, phase, onBar;
 
@@ -66,6 +66,7 @@
     nodeX = narrow ? W * 0.56 : W * 0.66;
     nodeY = narrow ? H * 0.34 : H * 0.46;
     laneGap = narrow ? H * 0.075 : H * 0.15;
+    approach = nodeX * 0.8; // horizontal distance over which lanes bend into the node
 
     var target = Math.round(clamp((W * H) / 850, 350, 1700));
     if (target !== N) allocate(target);
@@ -131,13 +132,19 @@
       if (c > 0.001) {
         var dx, dy, len, cs = (1.6 + spd[i] * 1.3) * scale;
         if (px < nodeX) {
-          // Approach along a lane: horizontal when far, bending into the node when near,
-          // just like the curves in the mark.
-          var ly = laneY(lane[i]);
+          // Approach along a lane: horizontal when far, bending into the node only near the
+          // end, like the curves in the mark. The lane's remaining offset from the node is
+          // g(u) = 1 - (1 - u)^2 of its full offset (u = 1 at the lane's start, 0 at the
+          // node), which tracks the mark's beziers: lanes stay visibly apart almost all
+          // the way in and meet at the dot rather than well before it.
+          var ly = laneY(lane[i]) + Math.sin(phase[i]) * laneGap * 0.12; // own place in the stream
           dx = nodeX - px;
-          var f = clamp(dx / (W * 0.5), 0, 1);           // 1 far, 0 near
-          var aimY = ly + (nodeY - ly) * (1 - f * f);     // drift onto lane, then into node
-          dy = (aimY - py) * (0.9 + (1 - f) * 2.2);
+          var u = clamp(dx / approach, 0, 1);
+          var off = ly - nodeY;
+          var aimY = nodeY + off * (1 - (1 - u) * (1 - u));
+          var slope = -off * 2 * (1 - u) / approach;      // path tangent (dy per dx)
+          dx = 1;
+          dy = slope + (aimY - py) * 0.01;                // follow the curve, correct drift
           len = Math.sqrt(dx * dx + dy * dy) || 1;
           tx += ((dx / len) * cs - tx) * c;
           ty += ((dy / len) * cs - ty) * c;
