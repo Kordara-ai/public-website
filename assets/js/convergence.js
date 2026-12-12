@@ -21,6 +21,9 @@
   var NAVY = '#0F1B2D';
   var FADE = 'rgba(15, 27, 45, 0.2)';
   var AGENT = 'rgba(255, 255, 255, 0.72)';
+  // Depth layers across each cord's cross-section: back, middle, front.
+  var DEPTH_FILL = ['rgba(200, 214, 232, 0.34)', AGENT, 'rgba(255, 255, 255, 0.98)'];
+  var DEPTH_SIZE = [0.75, 1, 1.4];
   var TEAL = '#2A9D8F';
   var TEAL_AGENT = 'rgba(64, 196, 178, 0.95)';
 
@@ -36,7 +39,7 @@
   var W = 0, H = 0, dpr = 1, scale = 1;
   var nodeX = 0, nodeY = 0, laneGap = 0, approach = 1;
   var N = 0;
-  var x, y, vx, vy, spd, susc, lane, phase, onBar;
+  var x, y, vx, vy, spd, susc, lane, phase, rad, layer, onBar;
 
   var pointerX = -1e4, pointerY = -1e4;
   var running = false, visible = true, inView = true;
@@ -49,6 +52,12 @@
 
   // Five lanes echo the mark's five curves.
   var LANE_OFFSETS = [-2, -1, 0, 1, 2];
+
+  // Each stream is a cord with volume: agents sit at an angle around the cord's axis,
+  // and that angle twists along the cord (and slowly over time) like a rope.
+  var CORD_RADIUS = 0.17;   // fraction of laneGap
+  var CORD_SPIN = 0.55;     // radians per second
+  var cordTwist = 0.02;     // radians per pixel along the cord, set in layout()
 
   function laneY(l) { return nodeY + LANE_OFFSETS[l] * laneGap; }
 
@@ -67,6 +76,7 @@
     nodeY = narrow ? H * 0.34 : H * 0.46;
     laneGap = narrow ? H * 0.075 : H * 0.15;
     approach = nodeX * 0.8; // horizontal distance over which lanes bend into the node
+    cordTwist = (Math.PI * 2) / (420 * scale); // one full turn every ~420px
 
     var target = Math.round(clamp((W * H) / 850, 350, 1700));
     if (target !== N) allocate(target);
@@ -81,6 +91,7 @@
     vx = new Float32Array(n); vy = new Float32Array(n);
     spd = new Float32Array(n); susc = new Float32Array(n);
     lane = new Uint8Array(n); phase = new Float32Array(n);
+    rad = new Float32Array(n); layer = new Uint8Array(n);
     onBar = new Uint8Array(n);
     for (var i = 0; i < n; i++) {
       x[i] = Math.random() * W;
@@ -96,6 +107,8 @@
     susc[i] = Math.random();
     lane[i] = (Math.random() * 5) | 0;
     phase[i] = Math.random() * Math.PI * 2;
+    // Radial position in the cord, weighted toward the surface so it reads as a tube.
+    rad[i] = 0.45 + 0.55 * Math.sqrt(Math.random());
   }
 
   // Cheap, smooth, time-varying flow field (sum of sines, stands in for curl noise).
@@ -118,6 +131,7 @@
 
     for (var i = 0; i < N; i++) {
       var px = x[i], py = y[i];
+      var depth = 0; // -1 (back of the cord) .. 1 (front)
 
       // Commitment: susceptible agents commit first.
       var cStart = COMMIT_START + (1 - susc[i]) * COMMIT_SPREAD;
@@ -137,14 +151,21 @@
           // g(u) = 1 - (1 - u)^2 of its full offset (u = 1 at the lane's start, 0 at the
           // node), which tracks the mark's beziers: lanes stay visibly apart almost all
           // the way in and meet at the dot rather than well before it.
-          var ly = laneY(lane[i]) + Math.sin(phase[i]) * laneGap * 0.12; // own place in the stream
           dx = nodeX - px;
           var u = clamp(dx / approach, 0, 1);
-          var off = ly - nodeY;
-          var aimY = nodeY + off * (1 - (1 - u) * (1 - u));
-          var slope = -off * 2 * (1 - u) / approach;      // path tangent (dy per dx)
+          var g = 1 - (1 - u) * (1 - u);
+          // Own place in the cord: an angle around its axis that twists along it. The cord
+          // tapers as it nears the node so the five meet cleanly at the dot.
+          var theta = phase[i] + px * cordTwist + t * CORD_SPIN;
+          var cr = rad[i] * CORD_RADIUS * laneGap * (0.35 + 0.65 * u);
+          var cosT = Math.cos(theta), sinT = Math.sin(theta);
+          var off = laneY(lane[i]) - nodeY + cosT * cr;
+          var aimY = nodeY + off * g;
+          var slope = -off * 2 * (1 - u) / approach        // path tangent (dy per dx)
+                    - sinT * cr * cordTwist * g;             // plus the twist around the cord
           dx = 1;
-          dy = slope + (aimY - py) * 0.01;                // follow the curve, correct drift
+          dy = slope + (aimY - py) * 0.02;                // follow the curve, correct drift
+          depth = sinT * rad[i] * c;
           len = Math.sqrt(dx * dx + dy * dy) || 1;
           tx += ((dx / len) * cs - tx) * c;
           ty += ((dy / len) * cs - ty) * c;
@@ -192,6 +213,7 @@
       if (py < -12) py += H + 24; else if (py > H + 12) py -= H + 24;
 
       x[i] = px; y[i] = py;
+      layer[i] = depth < -0.3 ? 0 : depth > 0.3 ? 2 : 1;
     }
     return { p: p, barLen: barLen };
   }
@@ -205,10 +227,14 @@
     var size = 1.5 * Math.max(scale, 0.85);
     var half = size / 2;
 
-    ctx.fillStyle = AGENT;
-    ctx.beginPath();
-    for (var i = 0; i < N; i++) if (!onBar[i]) ctx.rect(x[i] - half, y[i] - half, size, size);
-    ctx.fill();
+    // Back to front, so the near side of each cord overlaps the far side.
+    for (var L = 0; L < 3; L++) {
+      var ls = size * DEPTH_SIZE[L], lh = ls / 2;
+      ctx.fillStyle = DEPTH_FILL[L];
+      ctx.beginPath();
+      for (var i = 0; i < N; i++) if (!onBar[i] && layer[i] === L) ctx.rect(x[i] - lh, y[i] - lh, ls, ls);
+      ctx.fill();
+    }
 
     ctx.fillStyle = TEAL_AGENT;
     ctx.beginPath();
