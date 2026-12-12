@@ -1,2 +1,46 @@
 # public-website
-The public Kordara website
+
+The public Kordara website, served at https://kordara.ai by GitHub Pages.
+
+A single static page: plain HTML, CSS and vanilla JS with no build step and no dependencies.
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | The page |
+| `assets/css/site.css` | Brand tokens (Convergence theme) and layout |
+| `assets/js/convergence.js` | Hero animation: agents converge into one trajectory |
+| `assets/img/` | Mark, favicon, social card |
+| `CNAME` | Custom domain for GitHub Pages |
+| `.nojekyll` | Serve files as-is (no Jekyll) |
+
+## Preview locally
+
+```sh
+python3 -m http.server 8000
+# open http://localhost:8000
+```
+
+Use root-relative paths (`/assets/...`), so serve the repo root rather than opening the file directly.
+
+## Deploy
+
+Pushing to `main` deploys (Settings → Pages → Deploy from a branch → `main` / root).
+
+Custom domain setup (one-off):
+
+1. Settings → Pages → Custom domain: `kordara.ai` (matches `CNAME`).
+2. DNS for `kordara.ai`:
+   - `A` → `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
+   - `AAAA` → `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153`
+   - `www` `CNAME` → `<owner>.github.io`
+3. Verify the domain under the GitHub account/org Pages settings.
+4. Once the certificate is issued, tick **Enforce HTTPS**.
+
+## Regenerating the social card and PNG icons
+
+`tools/render-og.html` lays out the 1200×630 card. Render it with headless Chrome:
+
+```sh
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu \
+  --window-size=1200,630 --screenshot=assets/img/og.png tools/render-og.html
+```

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kordara: Simulating human behaviour at scale</title>
+  <meta name="description" content="Kordara simulates human behaviour at scale: thousands of individual agents, one clear view of what happens next.">
+  <link rel="canonical" href="https://kordara.ai/">
+  <meta name="theme-color" content="#0F1B2D">
+  <meta name="color-scheme" content="dark">
+
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://kordara.ai/">
+  <meta property="og:title" content="Kordara: Simulating human behaviour at scale">
+  <meta property="og:description" content="Thousands of individual agents. One clear view of what happens next.">
+  <meta property="og:image" content="https://kordara.ai/assets/img/og.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+
+  <link rel="icon" href="/assets/img/favicon.svg" type="image/svg+xml">
+  <link rel="icon" href="/assets/img/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;display=swap">
+  <link rel="stylesheet" href="/assets/css/site.css">
+  <script>document.documentElement.classList.add('js');</script>
+</head>
+<body>
+  <main class="hero" id="top">
+    <canvas class="hero__canvas" id="convergence" aria-hidden="true"></canvas>
+
+    <header class="brand">
+      <a class="brand__link" href="/" aria-label="Kordara home">
+        <svg class="brand__mark" viewBox="0 0 140 120" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" opacity="0.55">
+            <path d="M14 18 C50 18 70 52 86 60"/>
+            <path d="M26 38 C55 40 72 56 86 60"/>
+            <path d="M10 58 C40 58 66 60 86 60"/>
+            <path d="M22 80 C52 78 70 64 86 60"/>
+            <path d="M12 102 C50 102 70 68 86 60"/>
+          </g>
+          <g fill="currentColor">
+            <circle cx="14" cy="18" r="5"/><circle cx="26" cy="38" r="4"/><circle cx="10" cy="58" r="5"/><circle cx="22" cy="80" r="4"/><circle cx="12" cy="102" r="5"/>
+          </g>
+          <path d="M86 60 L130 60" stroke="var(--teal)" stroke-width="9" stroke-linecap="round"/>
+          <circle cx="86" cy="60" r="8" fill="var(--teal)"/>
+        </svg>
+        <span class="brand__word">KORDARA</span>
+      </a>
+    </header>
+
+    <section class="hero__content" aria-labelledby="strapline">
+      <h1 id="strapline">Simulating human behaviour at&nbsp;scale</h1>
+      <p class="hero__lede">Thousands of individual agents. One clear view of what happens next.</p>
+      <a class="button" href="mailto:hello@kordara.ai">
+        <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
+        hello@kordara.ai
+      </a>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <a href="mailto:hello@kordara.ai">hello@kordara.ai</a>
+    <span>&copy; <span id="year">2026</span> Kordara</span>
+  </footer>
+
+  <script src="/assets/js/convergence.js" defer></script>
+  <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
+</body>
+</html>
