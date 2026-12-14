@@ -6,7 +6,8 @@
  * to their own susceptibility, and the crowd resolves into five streams that
  * merge at a node and leave along one teal trajectory (the emergent outcome).
  * The timeline plays once: after convergence the streams keep flowing through
- * the node indefinitely rather than releasing and looping.
+ * the node indefinitely rather than releasing and looping. Clicking open space
+ * moves the node to the click and replays the timeline from the wander.
  *
  * No dependencies. One rAF loop, typed arrays, no per-frame allocation.
  */
@@ -32,6 +33,7 @@
   var COMMIT_SPREAD = 3.4;  // latest agent commits COMMIT_SPREAD later
   var COMMIT_RAMP = 1.6;
   var BAR_START = 7.8, BAR_END = 9.6;
+  var START_TIME = 1.2;     // start mid-wander so the first view is already alive
 
   var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   var finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
@@ -42,6 +44,11 @@
   var x, y, vx, vy, spd, susc, lane, phase, rad, layer, onBar;
 
   var pointerX = -1e4, pointerY = -1e4;
+  // After a click the pointer sits on the new node; ignore it as a perturbation until it
+  // moves away, or it would push agents off the node they're converging on.
+  var pointerQuiet = false, quietX = 0, quietY = 0;
+  // Node placed by a click, as fractions of the canvas so it survives resizes.
+  var customNode = null;
   var running = false, visible = true, inView = true;
   var lastTime = 0, simTime = 0, seed = Math.random() * 1000;
 
@@ -70,12 +77,8 @@
     canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    var narrow = W < 720;
     scale = clamp(Math.min(W, H) / 800, 0.6, 1.4);
-    nodeX = narrow ? W * 0.56 : W * 0.66;
-    nodeY = narrow ? H * 0.34 : H * 0.46;
-    laneGap = narrow ? H * 0.075 : H * 0.15;
-    approach = nodeX * 0.8; // horizontal distance over which lanes bend into the node
+    placeNode();
     cordTwist = (Math.PI * 2) / (420 * scale); // one full turn every ~420px
 
     var target = Math.round(clamp((W * H) / 850, 350, 1700));
@@ -83,6 +86,22 @@
 
     ctx.fillStyle = NAVY;
     ctx.fillRect(0, 0, W, H);
+  }
+
+  function placeNode() {
+    var narrow = W < 720;
+    nodeX = narrow ? W * 0.56 : W * 0.66;
+    nodeY = narrow ? H * 0.34 : H * 0.46;
+    laneGap = narrow ? H * 0.075 : H * 0.15;
+    if (customNode) {
+      nodeX = customNode.fx * W;
+      nodeY = customNode.fy * H;
+      // Squeeze the lanes when the node is near the top or bottom so all five stay on screen.
+      var room = Math.min(nodeY, H - nodeY) - 16 * scale;
+      laneGap = clamp(room / 2, laneGap * 0.3, laneGap);
+    }
+    // Horizontal distance over which lanes bend into the node (kept usable near the left edge).
+    approach = Math.max(nodeX * 0.8, 160 * scale);
   }
 
   function allocate(n) {
@@ -187,7 +206,7 @@
 
       // Pointer: a local perturbation agents swerve around ("what if?").
       var ex = px - pointerX, ey = py - pointerY, d2 = ex * ex + ey * ey;
-      if (d2 < R2) {
+      if (!pointerQuiet && d2 < R2) {
         var d = Math.sqrt(d2) || 1, push = (1 - d / R) * 2.4 * scale;
         tx += (ex / d) * push;
         ty += (ey / d) * push;
@@ -335,9 +354,31 @@
       var r = canvas.getBoundingClientRect();
       pointerX = e.clientX - r.left;
       pointerY = e.clientY - r.top;
+      if (pointerQuiet) {
+        var qx = pointerX - quietX, qy = pointerY - quietY, qr = 140 * scale;
+        if (qx * qx + qy * qy > qr * qr) pointerQuiet = false;
+      }
     });
     host.addEventListener('pointerleave', function () { pointerX = pointerY = -1e4; });
   }
+
+  // Click in open space: move the node there and replay the timeline.
+  canvas.parentElement.addEventListener('click', function (e) {
+    if (e.button !== 0 || e.target.closest('a, button, h1, p')) return;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && !sel.isCollapsed) return; // finishing a text selection, not a click
+    var r = canvas.getBoundingClientRect();
+    var cx = e.clientX - r.left, cy = e.clientY - r.top;
+    if (cx < 0 || cy < 0 || cx > r.width || cy > r.height) return;
+    customNode = {
+      fx: clamp(cx / r.width, 0.04, 0.96),
+      fy: clamp(cy / r.height, 0.06, 0.94)
+    };
+    pointerQuiet = true; quietX = cx; quietY = cy;
+    if (reduceMotion) { renderStill(); return; }
+    placeNode(); // no layout(): keep the current agents and trails, just replay from them
+    simTime = START_TIME;
+  });
 
   if (window.matchMedia) {
     var mq = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -355,8 +396,7 @@
     renderStill();
   } else {
     layout();
-    // Start mid-wander so the first view is already alive.
-    simTime = 1.2;
+    simTime = START_TIME;
     updateRunning();
   }
 })();
