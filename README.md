@@ -7,11 +7,25 @@ A single static page: plain HTML, CSS and vanilla JS with no build step and no d
 | Path | What it is |
 | --- | --- |
 | `index.html` | The page |
+| `cookies.html` | Cookie policy |
 | `assets/css/site.css` | Brand tokens (Convergence theme) and layout |
 | `assets/js/convergence.js` | Hero animation: agents converge into one trajectory |
+| `assets/js/consent.js` | Cookie consent banner and preferences (UK GDPR / PECR) |
 | `assets/img/` | Mark, favicon, social card |
 | `CNAME` | Custom domain for GitHub Pages |
 | `.nojekyll` | Serve files as-is (no Jekyll) |
+
+## Cookie consent
+
+`assets/js/consent.js` shows a consent banner on first visit and stores the choice in a strictly necessary `kordara_consent` cookie (6 months). Visitors can change it via **Cookie settings** in the footer.
+
+Never add a third-party script that sets cookies directly. Gate it by category so it only runs after consent:
+
+```html
+<script type="text/plain" data-cookie-category="analytics" src="https://example.com/analytics.js"></script>
+```
+
+When adding one, also list its cookies in `cookies.html`, add their name patterns to the category in `consent.js` (so they are deleted on withdrawal), and bump `POLICY_VERSION` so visitors are asked again.
 
 ## Preview locally
 

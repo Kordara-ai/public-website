@@ -63,10 +63,15 @@
   </main>
 
   <footer class="footer">
-    <a href="mailto:hello@kordara.ai">hello@kordara.ai</a>
+    <div class="footer__links">
+      <a href="mailto:hello@kordara.ai">hello@kordara.ai</a>
+      <a href="/cookies.html">Cookie policy</a>
+      <button type="button" class="footer__button" data-consent-open>Cookie settings</button>
+    </div>
     <span>&copy; <span id="year">2026</span> Kordara</span>
   </footer>
 
+  <script src="/assets/js/consent.js"></script>
   <script src="/assets/js/convergence.js" defer></script>
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
 </body>
