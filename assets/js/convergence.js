@@ -61,34 +61,49 @@
   var LANE_OFFSETS = [-2, -1, 0, 1, 2];
 
   /*
-   * ARCHITECTURAL DECISION: Lane shape follows the mark's beziers
+   * ARCHITECTURAL DECISION: Gradual lane bend and off-screen lanes
    *
-   * Context: Each stream should read as the matching stroke in mark.svg: flat in its own
-   *   lane for most of the way in, bending late, and entering the node at an angle
-   *   (outer strokes end at about 27 degrees, inner at about 16). One bend window over 80% of
-   *   the node distance, with a quadratic profile, made the swarm a funnel of diagonals.
-   * Decision: Each lane has its own bend window (BEND_FRAC of nodeX) and a cubic Hermite
-   *   offset profile, flat where the bend starts and with slope m at the node. placeNode()
-   *   solves m per lane so the entry angle hits ENTRY_ANGLE.
-   * Alternatives: A fixed m of about 1 is simpler, but the entry angle then drifts with aspect
-   *   ratio and with lanes squeezed near the top or bottom edge.
-   * Rationale: The acceptance criteria name angles, and solving m holds them at the default
-   *   node position on desktop. m is kept in [M_MIN, M_MAX]: below about 0.7 the curve plunges
-   *   mid-bend and flattens just before the dot (an S, not the mark), so on tall viewports the
-   *   window is widened instead; above 3 the profile is no longer monotonic and would invert,
-   *   so near the top or bottom edge the entry angle comes in under target.
+   * Context: Each stream should read as the matching stroke in mark.svg, entering the node at
+   *   an angle (outer strokes at about 27 degrees, inner at about 16). KORD-202 used short bend
+   *   windows and a cubic Hermite profile. That profile jumps from zero curvature (the flat
+   *   lane) to its peak curvature right where the bend starts, so the bend read as a corner.
+   *   Near the top or bottom edge, placeNode() also squeezed laneGap to keep all five lanes on
+   *   screen, which compressed the swarm.
+   * Decision: The remaining offset of each lane is g(u) of its full offset, where u = 1 at the
+   *   bend start and u = 0 at the node. With v = 1 - u, g = 1 - (4-m)v^3 - (m-3)v^4. Value,
+   *   slope and curvature are all continuous with the flat lane, so the bend eases in with no
+   *   knee, and the slope at the node is m. placeNode() widens each lane's bend window until
+   *   m = M_MIN gives the mark's entry angle. The widening is capped at BEND_CAP times the node
+   *   distance (or the edge floor), with BEND_FRAC as the minimum window. laneGap keeps its
+   *   normal value everywhere. Lanes that fall outside the canvas run off screen, and committed
+   *   agents wrap outside the lanes (wrapTop/wrapBot) so they are not wrapped away; wanderers
+   *   still wrap at the canvas edge.
+   * Alternatives: (1) Keep the Hermite with wider windows: the curvature jump is smaller but
+   *   still there. (2) A pure parabola: constant curvature, but still a jump at the bend start.
+   *   (3) Keep short windows and accept steep entries: m >= 2 is forced, see below.
+   * Rationale: In this family (as for a parabola), a curve that does not flatten before the dot
+   *   needs m >= 2: it ends at least twice as steep as its average slope. A profile whose last
+   *   stretch is straight could reach the angle with m near 1 and a shorter window, but it
+   *   no longer reads as one continuous curve into the dot. The entry angle is therefore set by
+   *   the window length, and the ticket
+   *   ranks the smooth curve above exact angles. So m stays in [M_MIN, M_MAX] = [2, 4] (above 4
+   *   the profile stops being monotonic and would invert), and the windows grow to meet the
+   *   angle where the cap allows. When the cap binds (narrow viewports, a node near the left
+   *   edge) the entry comes in steeper than the mark rather than as an S.
    * Date: 2026-12-18
-   * Ticket: KORD-202
+   * Ticket: KORD-205 (supersedes the KORD-202 profile)
    */
-  // Bend window per lane, as a fraction of nodeX measured back from the node (the ticket's
-  // "fraction of the way out from the node"). The profile leaves the lane with zero slope, so
-  // the bend becomes visible about 12% inside the window: these put the visible bend at
-  // about 41% (outer) and 30% (inner) of the way out from the node.
-  var BEND_FRAC = [0.47, 0.34, 0.34, 0.34, 0.47];
+  // Minimum bend window per lane, as a fraction of the reach measured back from the node (reach
+  // is nodeX, or EDGE_FLOOR * scale for a node near the left edge). The windows are usually
+  // widened past this to reach ENTRY_ANGLE (see placeNode()).
+  var BEND_FRAC = [0.6, 0.5, 0.5, 0.5, 0.6];
+  var BEND_CAP = 1.3;                                    // widest window, x reach (may start off screen)
+  var EDGE_FLOOR = 340;                                  // px at scale 1: window floor for a node near the left edge
   var ENTRY_ANGLE = [27, 16, 0, 16, 27];                 // degrees from horizontal at the node
-  var M_MIN = 0.7, M_MAX = 2.9;
+  var M_MIN = 2, M_MAX = 4;
   var laneApproach = new Float32Array(5);                // px over which each lane bends
-  var laneM = new Float32Array(5);                       // Hermite slope at the node, per lane
+  var laneM = new Float32Array(5);                       // profile slope at the node, per lane
+  var wrapTop = 0, wrapBot = 0;                          // committed agents' wrap bounds; placeNode() sets them before the first step
   var frameState = { p: 0, barLen: 0 };                  // reused by step(): no per-frame allocation
 
   // Each stream is a cord with volume: agents sit at an angle around the cord's axis,
@@ -98,6 +113,18 @@
   var cordTwist = 0.02;     // radians per pixel along the cord, set in layout()
 
   function laneY(l) { return nodeY + LANE_OFFSETS[l] * laneGap; }
+
+  // Remaining fraction of a lane's offset at u (1 = bend start, 0 = node); see the decision above.
+  function laneProfile(u, m) {
+    var v = 1 - u;
+    return 1 - (4 - m) * v * v * v - (m - 3) * v * v * v * v;
+  }
+
+  // Y of lane l's curve at x, for agents that (re)enter a lane partway along it.
+  function laneCurveY(l, px) {
+    var u = clamp((nodeX - px) / laneApproach[l], 0, 1);
+    return nodeY + (laneY(l) - nodeY) * laneProfile(u, laneM[l]);
+  }
 
   function layout() {
     var rect = canvas.getBoundingClientRect();
@@ -125,25 +152,28 @@
     nodeY = narrow ? H * 0.34 : H * 0.46;
     laneGap = narrow ? H * 0.075 : H * 0.15;
     if (customNode) {
+      // Normal lane spacing even near an edge: lanes outside the canvas simply run off screen.
       nodeX = customNode.fx * W;
       nodeY = customNode.fy * H;
-      // Squeeze the lanes when the node is near the top or bottom so all five stay on screen.
-      var room = Math.min(nodeY, H - nodeY) - 16 * scale;
-      laneGap = clamp(room / 2, laneGap * 0.3, laneGap);
     }
-    // Per lane: how far out the bend starts, and the node slope m that gives the mark's entry
-    // angle. Pixel slope at the node is off * m / ap, so m = tan(angle) * ap / off. The window
-    // is widened where needed to keep m >= M_MIN (tall viewports), and never shorter than a
-    // floor scaled per lane, so a node near the left edge still bends and inner lanes still
-    // bend later than outer ones.
+    // Per lane: how far out the bend starts, and the node slope m. Pixel slope at the node is
+    // off * m / ap, so the window that gives the mark's entry angle at m = M_MIN is
+    // M_MIN * off / tan(angle). It is kept between a minimum (BEND_FRAC of nodeX, or of the
+    // edge floor for a node near the left edge) and BEND_CAP times that reach, and m is then
+    // solved for the window and clamped to [M_MIN, M_MAX].
+    var reach = Math.max(nodeX, EDGE_FLOOR * scale);
     for (var l = 0; l < 5; l++) {
       var off = Math.abs(LANE_OFFSETS[l] * laneGap);
       var tanA = Math.tan(ENTRY_ANGLE[l] * Math.PI / 180);
-      var ap = Math.max(nodeX * BEND_FRAC[l], 340 * scale * BEND_FRAC[l]);
-      if (off > 0) ap = Math.max(ap, M_MIN * off / tanA);
+      var minAp = reach * BEND_FRAC[l];
+      var ap = off > 0 ? clamp(M_MIN * off / tanA, minAp, reach * BEND_CAP) : minAp;
       laneApproach[l] = ap;
       laneM[l] = off > 0 ? clamp(tanA * ap / off, M_MIN, M_MAX) : 0;
     }
+    // Wrap vertically outside both the canvas and the outer lanes, so agents on a lane that runs
+    // off screen stay on it instead of being wrapped to the opposite edge.
+    wrapTop = Math.min(-12, laneY(0) - laneGap);
+    wrapBot = Math.max(H + 12, laneY(4) + laneGap);
   }
 
   function allocate(n) {
@@ -207,16 +237,15 @@
       if (c > 0.001) {
         var dx, dy, len, cs = (1.6 + spd[i] * 1.3) * scale;
         if (px < nodeX) {
-          // Approach along a lane: flat in the lane until its bend window, then bending into
-          // the node, like the curves in the mark. The lane's remaining offset from the node
-          // is g(u) of its full offset (u = 1 where the bend starts, 0 at the node), a cubic
-          // Hermite with g(1) = 1, g'(1) = 0 (flat at the bend start), g(0) = 0 and
-          // g'(0) = m (the angled entry): g = m*u*(1-u)^2 + u^2*(3-2u).
+          // Approach along a lane: flat in the lane until its bend window, then easing into the
+          // node, like the curves in the mark. The lane's remaining offset from the node is
+          // g(u) of its full offset (u = 1 where the bend starts, 0 at the node), with zero
+          // slope and curvature at the bend start and slope m at the node (see laneProfile()).
           var ln = lane[i], ap = laneApproach[ln], m = laneM[ln];
           dx = nodeX - px;
           var u = clamp(dx / ap, 0, 1), v = 1 - u;
-          var g = m * u * v * v + u * u * (3 - 2 * u);
-          var gp = m * v * (1 - 3 * u) + 6 * u * v;      // dg/du
+          var g = laneProfile(u, m);
+          var gp = v * v * (3 * (4 - m) + 4 * (m - 3) * v); // dg/du
           // Own place in the cord: an angle around its axis that twists along it. The cord
           // tapers as it nears the node so the five meet cleanly at the dot.
           var theta = phase[i] + px * cordTwist + t * CORD_SPIN;
@@ -261,11 +290,12 @@
       px += vx[i] * k;
       py += vy[i] * k;
 
-      // Edges: committed agents that leave along the trajectory re-enter on the left in their lane.
+      // Edges: committed agents that leave along the trajectory re-enter on the left in their
+      // lane, on its curve (the bend may already have started off screen).
       if (px > exitX) {
         if (c > 0.3) {
           px = -10 - Math.random() * 40;
-          py = laneY(lane[i]) + gauss() * laneGap * 0.22;
+          py = laneCurveY(lane[i], px) + gauss() * laneGap * 0.22;
           vx[i] = s; vy[i] = 0;
         } else {
           px -= W + 24;
@@ -273,7 +303,11 @@
       } else if (px < -60) {
         px += W + 60;
       }
-      if (py < -12) py += H + 24; else if (py > H + 12) py -= H + 24;
+      // Committed agents wrap outside their lanes (which may run off screen); wanderers wrap at
+      // the canvas edge. Wrapping to the opposite bound (not by the span) means agents left
+      // outside the bounds after the node moves reappear at an edge, never mid-canvas.
+      var top = c > 0.001 ? wrapTop : -12, bot = c > 0.001 ? wrapBot : H + 12;
+      if (py < top) py = bot; else if (py > bot) py = top;
 
       x[i] = px; y[i] = py;
       layer[i] = depth < -0.3 ? 0 : depth > 0.3 ? 2 : 1;
