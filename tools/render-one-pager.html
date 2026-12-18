@@ -1,0 +1,142 @@
+<!doctype html>
+<!--
+ARCHITECTURAL DECISION: One-pager source lives in the repo as HTML
+
+Context: The one-pager existed only as an exported PDF with no editable source in the repo,
+  so copy changes could not be made without editing the PDF directly.
+Decision: Rebuild it as this A4 HTML page (same pattern as render-og.html) and export it to
+  assets/pdf/Kordara one-pager draft.pdf with headless Chrome (command in README.md).
+Alternatives: Keep editing an external design file and committing only the PDF export.
+Rationale: Later copy changes become one-line edits that can be reviewed in a diff, and the page
+  reuses the site's brand tokens and mark.
+Date: 2026-12-18
+Ticket: KORD-203
+-->
+<html lang="en-GB"><head><meta charset="utf-8">
+<title>Kordara one-pager</title>
+<!-- Static (per-weight) Inter: Chrome's PDF export drops the weight axis of variable fonts -->
+<link rel="stylesheet" href="https://rsms.me/inter/inter.css">
+<style>
+@page{size:A4;margin:0}
+/* Colours follow the brand tokens in assets/css/site.css */
+:root{--navy:#0F1B2D;--teal:#2A9D8F;--ink:#0F1B2D;--body:#1F2937;--muted:#4B5563;--rule:#D9DDE3;--flag:#FCE38A}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{position:relative;width:210mm;height:297mm;overflow:hidden;display:flex;flex-direction:column}
+.inner{padding:0 60px}
+p{margin:0}
+h1,h2,h3{margin:0;font-weight:600;color:var(--ink)}
+
+/* Header: wordmark only; the strapline moved into the hero (KORD-203) */
+header{display:flex;align-items:center;height:116px;padding-top:12px}
+.brand{display:flex;align-items:center;gap:16px;color:var(--navy)}
+.brand img{width:60px;height:auto;display:block}
+.brand span{font-size:26px;font-weight:500;letter-spacing:.3em}
+
+/* Hero: fixed height so the sections below keep their positions whatever the headline length */
+.hero{position:relative;min-height:215px}
+.hero h1{font-size:40px;line-height:1.08;font-weight:700;letter-spacing:-.025em;max-width:405px}
+.hero .intro{margin-top:18px;max-width:400px;font-size:14.5px;line-height:21px;color:var(--body)}
+.hero svg{position:absolute;right:56px;top:4px;width:262px;height:212px}
+
+h2{font-size:19px;font-weight:500;letter-spacing:-.01em}
+
+/* How it works */
+.how{margin-top:42px}
+.steps{position:relative;display:grid;grid-template-columns:repeat(5,1fr);margin-top:22px}
+.steps::before{content:"";position:absolute;left:6px;right:0;top:5px;height:2px;background:var(--rule)}
+.step{position:relative;padding-right:10px}
+.step::before{content:"";display:block;width:12px;height:12px;border-radius:50%;background:var(--navy);position:relative;z-index:1}
+.step.t::before{background:var(--teal)}
+.step h3{margin-top:16px;font-size:15px}
+.step p{margin-top:3px;font-size:14px;line-height:20px;color:var(--body)}
+
+/* Two columns */
+/* Narrow left column, wide right one, as in the original draft */
+.cols{display:grid;grid-template-columns:280px 1fr;gap:0 38px;margin-top:40px}
+.qs p{margin-top:13px;font-size:15.5px;line-height:22.5px;color:var(--ink);max-width:258px}
+.qs h2+p{margin-top:16px}
+.trust p{margin-top:9px;font-size:14px;line-height:21px;color:var(--body);max-width:342px}
+.trust h2+p{margin-top:16px}
+.trust b{font-weight:600;color:var(--ink)}
+
+/* Call to action band */
+.cta{margin-top:auto;background:var(--navy);color:#fff;display:grid;grid-template-columns:280px 1fr;gap:0 38px;align-items:center;height:144px}
+.cta h2{color:#fff;font-size:27.5px;line-height:1.15;font-weight:500}
+.cta p{font-size:14px;line-height:21px;color:#E5E9EF;max-width:334px}
+.cta p b{display:block;margin-top:8px;color:#fff;font-weight:600}
+
+/* Footer */
+footer.inner{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 30px;height:94px;padding-top:24px;font-size:13px;line-height:19px;color:var(--body)}
+footer b{font-weight:600;color:var(--ink)}
+.flag{background:var(--flag);padding:0 3px}
+</style></head>
+<body><div class="page">
+
+<header class="inner">
+  <div class="brand"><img src="../assets/img/mark.svg" alt=""><span>KORDARA</span></div>
+</header>
+
+<section class="hero inner">
+  <h1>Simulating human behaviour at scale</h1>
+  <p class="intro">Kordara builds a synthetic population, puts your decision to it, and shows how reactions form and spread. Think of a focus group or a workshop, at a scale that would be impractical with real people.</p>
+  <svg id="fan" viewBox="0 0 262 212" aria-hidden="true"></svg>
+</section>
+
+<section class="how inner">
+  <h2>How it works</h2>
+  <div class="steps">
+    <div class="step"><h3>Simulate</h3><p>Build a synthetic population and put your decision to it.</p></div>
+    <div class="step"><h3>Emerge</h3><p>People interact. Opinions form, shift and spread.</p></div>
+    <div class="step t"><h3>Verify</h3><p>Findings are checked against the evidence.</p></div>
+    <div class="step t"><h3>Gate</h3><p>Claims the evidence doesn’t support are held back.</p></div>
+    <div class="step"><h3>Report</h3><p>You get a clear answer, with a confidence level.</p></div>
+  </div>
+</section>
+
+<section class="cols inner">
+  <div class="qs">
+    <h2>Questions in health</h2>
+    <p>How might demand for mental health care shift across communities?</p>
+    <p>How might patients and clinicians take up a new pathway?</p>
+    <p>How might different groups respond to a change in local services?</p>
+  </div>
+  <div class="trust">
+    <h2>Built to be trusted</h2>
+    <p><b>Synthetic populations.</b> Modelled on official statistics to reflect communities, not to copy individuals.</p>
+    <p><b>Simply start.</b> A first test needs only the background to your question.</p>
+    <p><b>Your governance leads.</b> For health work, we aim to use approved, de-identified data under the trust’s own rules.</p>
+    <p><b>Plain about limits.</b> We tell you how confident we are, and what we can’t say.</p>
+  </div>
+</section>
+
+<section class="cta inner">
+  <h2>Don’t take our word<br>for it. Test us.</h2>
+  <p>Pick a past decision and seal the outcome. We’ll simulate it and give you our answer in writing. Then we open the envelope together.<b>Pilots open in early 2027.</b></p>
+</section>
+
+<footer class="inner">
+  <div><b>Christian Fitz-Gibbon</b><br>Co-founder, commercial<br>30+ years in software</div>
+  <div><b>Will Hirsch</b><br>Co-founder, technical<br><span class="flag">[Will’s credential]</span></div>
+  <div><b>kordara.ai</b> · Oxford, UK<br><span class="flag">[email]</span> · <span class="flag">[phone]</span><br><span class="flag">[company name and number]</span></div>
+</footer>
+
+</div>
+<script>
+// Static convergence illustration: many agents, one trajectory. Seeded so every export is identical.
+(function () {
+  var svg = document.getElementById('fan'), ns = 'http://www.w3.org/2000/svg';
+  var seed = 203;
+  function rnd() { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; }
+  var cx = 212, cy = 106, out = '';
+  for (var i = 0; i < 42; i++) {
+    var x = 4 + rnd() * 132, y = 4 + (i / 41) * 204 + (rnd() - 0.5) * 6;
+    out += '<path d="M' + x.toFixed(1) + ' ' + y.toFixed(1) + ' C' + (x + 70).toFixed(1) + ' ' + y.toFixed(1) + ' ' + (cx - 60) + ' ' + cy + ' ' + cx + ' ' + cy + '" fill="none" stroke="#9AA3AF" stroke-width=".7" opacity=".7"/>';
+    out += '<circle cx="' + x.toFixed(1) + '" cy="' + y.toFixed(1) + '" r="' + (1.4 + rnd() * 2.2).toFixed(1) + '" fill="#0F1B2D"/>';
+  }
+  out += '<path d="M' + cx + ' ' + cy + ' H256" stroke="#2A9D8F" stroke-width="5" stroke-linecap="round"/>';
+  out += '<circle cx="' + cx + '" cy="' + cy + '" r="6" fill="#2A9D8F"/>';
+  svg.innerHTML = out;
+})();
+</script>
+</body></html>
