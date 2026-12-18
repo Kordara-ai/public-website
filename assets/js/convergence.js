@@ -72,35 +72,36 @@
    * Decision: The remaining offset of each lane is g(u) of its full offset, where u = 1 at the
    *   bend start and u = 0 at the node. With v = 1 - u, g = 1 - (4-m)v^3 - (m-3)v^4. Value,
    *   slope and curvature are all continuous with the flat lane, so the bend eases in with no
-   *   knee, and the slope at the node is m. placeNode() widens each lane's bend window until
-   *   m = M_MIN gives the mark's entry angle. The widening is capped at BEND_CAP times the node
-   *   distance (or the edge floor), with BEND_FRAC as the minimum window. laneGap keeps its
+   *   knee, and the slope at the node is m. placeNode() widens each lane's bend window towards
+   *   the one where m = M_MIN gives the mark's entry angle, but caps it at BEND_CAP times the
+   *   node distance (or the edge floor), with BEND_FRAC as the minimum window. laneGap keeps its
    *   normal value everywhere. Lanes that fall outside the canvas run off screen, and committed
    *   agents wrap outside the lanes (wrapTop/wrapBot) so they are not wrapped away; wanderers
    *   still wrap at the canvas edge.
    * Alternatives: (1) Keep the Hermite with wider windows: the curvature jump is smaller but
    *   still there. (2) A pure parabola: constant curvature, but still a jump at the bend start.
-   *   (3) Keep short windows and accept steep entries: m >= 2 is forced, see below.
-   * Rationale: In this family (as for a parabola), a curve that does not flatten before the dot
-   *   needs m >= 2: it ends at least twice as steep as its average slope. A profile whose last
-   *   stretch is straight could reach the angle with m near 1 and a shorter window, but it
-   *   no longer reads as one continuous curve into the dot. The entry angle is therefore set by
-   *   the window length, and the ticket
-   *   ranks the smooth curve above exact angles. So m stays in [M_MIN, M_MAX] = [2, 4] (above 4
-   *   the profile stops being monotonic and would invert), and the windows grow to meet the
-   *   angle where the cap allows. When the cap binds (narrow viewports, a node near the left
-   *   edge) the entry comes in steeper than the mark rather than as an S.
+   *   (3) Let the windows grow until the entry angles are exact (cap 1.3, m >= 2): on desktop
+   *   they then span the whole approach, no flat run is left, and the swarm is a funnel again.
+   * Rationale: The flat run and the smooth bend matter more than exact entry angles. The caps
+   *   sit between KORD-202's short windows and the full-width ones, so at the default node the
+   *   entries are somewhat steeper than the mark (about 32 degrees outer and 22 inner at
+   *   1440x900, more on narrow viewports). Below m = 2 the curve straightens just before the
+   *   dot, as the mark's own strokes do; at M_MIN = 1.6 that is slight and does not read as an
+   *   S. Above m = 4 the profile stops being monotonic and would invert.
    * Date: 2026-12-18
    * Ticket: KORD-205 (supersedes the KORD-202 profile)
    */
   // Minimum bend window per lane, as a fraction of the reach measured back from the node (reach
   // is nodeX, or EDGE_FLOOR * scale for a node near the left edge). The windows are usually
-  // widened past this to reach ENTRY_ANGLE (see placeNode()).
-  var BEND_FRAC = [0.6, 0.5, 0.5, 0.5, 0.6];
-  var BEND_CAP = 1.3;                                    // widest window, x reach (may start off screen)
+  // widened past this towards ENTRY_ANGLE, up to BEND_CAP (see placeNode()).
+  var BEND_FRAC = [0.55, 0.42, 0.42, 0.42, 0.55];
+  // Widest window per lane, x reach. This keeps the flat run: the profile eases in so gently that
+  // the bend only becomes visible about 30% inside the window, i.e. about halfway out from the
+  // node for outer lanes and 40% for inner ones.
+  var BEND_CAP = [0.72, 0.56, 0.56, 0.56, 0.72];
   var EDGE_FLOOR = 340;                                  // px at scale 1: window floor for a node near the left edge
   var ENTRY_ANGLE = [27, 16, 0, 16, 27];                 // degrees from horizontal at the node
-  var M_MIN = 2, M_MAX = 4;
+  var M_MIN = 1.6, M_MAX = 4;
   var laneApproach = new Float32Array(5);                // px over which each lane bends
   var laneM = new Float32Array(5);                       // profile slope at the node, per lane
   var wrapTop = 0, wrapBot = 0;                          // committed agents' wrap bounds; placeNode() sets them before the first step
@@ -166,7 +167,7 @@
       var off = Math.abs(LANE_OFFSETS[l] * laneGap);
       var tanA = Math.tan(ENTRY_ANGLE[l] * Math.PI / 180);
       var minAp = reach * BEND_FRAC[l];
-      var ap = off > 0 ? clamp(M_MIN * off / tanA, minAp, reach * BEND_CAP) : minAp;
+      var ap = off > 0 ? clamp(M_MIN * off / tanA, minAp, reach * BEND_CAP[l]) : minAp;
       laneApproach[l] = ap;
       laneM[l] = off > 0 ? clamp(tanA * ap / off, M_MIN, M_MAX) : 0;
     }
