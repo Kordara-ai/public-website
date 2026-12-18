@@ -69,22 +69,27 @@
    *   the node distance, with a quadratic profile, made the swarm a funnel of diagonals.
    * Decision: Each lane has its own bend window (BEND_FRAC of nodeX) and a cubic Hermite
    *   offset profile, flat where the bend starts and with slope m at the node. placeNode()
-   *   solves m per lane so the entry angle hits ENTRY_ANGLE whatever the viewport.
+   *   solves m per lane so the entry angle hits ENTRY_ANGLE.
    * Alternatives: A fixed m of about 1 is simpler, but the entry angle then drifts with aspect
    *   ratio and with lanes squeezed near the top or bottom edge.
-   * Rationale: The acceptance criteria name angles, and solving m keeps them on any viewport.
-   *   m is capped below 3 so the profile stays monotonic and curves never invert.
+   * Rationale: The acceptance criteria name angles, and solving m holds them at the default
+   *   node position on desktop. m is kept in [M_MIN, M_MAX]: below about 0.7 the curve plunges
+   *   mid-bend and flattens just before the dot (an S, not the mark), so on tall viewports the
+   *   window is widened instead; above 3 the profile is no longer monotonic and would invert,
+   *   so near the top or bottom edge the entry angle comes in under target.
    * Date: 2026-12-18
    * Ticket: KORD-202
    */
-  // Bend window per lane, as a fraction of nodeX. The profile leaves the lane with zero slope,
-  // so the bend becomes visible about 10% inside the window: these put the visible bend at
-  // about 42% (outer) and 30% (inner) of the node's distance from the left edge.
-  var BEND_FRAC = [0.46, 0.34, 0.34, 0.34, 0.46];
+  // Bend window per lane, as a fraction of nodeX measured back from the node (the ticket's
+  // "fraction of the way out from the node"). The profile leaves the lane with zero slope, so
+  // the bend becomes visible about 12% inside the window: these put the visible bend at
+  // about 41% (outer) and 30% (inner) of the way out from the node.
+  var BEND_FRAC = [0.47, 0.34, 0.34, 0.34, 0.47];
   var ENTRY_ANGLE = [27, 16, 0, 16, 27];                 // degrees from horizontal at the node
-  var M_MAX = 2.9;
+  var M_MIN = 0.7, M_MAX = 2.9;
   var laneApproach = new Float32Array(5);                // px over which each lane bends
   var laneM = new Float32Array(5);                       // Hermite slope at the node, per lane
+  var frameState = { p: 0, barLen: 0 };                  // reused by step(): no per-frame allocation
 
   // Each stream is a cord with volume: agents sit at an angle around the cord's axis,
   // and that angle twists along the cord (and slowly over time) like a rope.
@@ -126,13 +131,18 @@
       var room = Math.min(nodeY, H - nodeY) - 16 * scale;
       laneGap = clamp(room / 2, laneGap * 0.3, laneGap);
     }
-    // Per lane: how far out the bend starts (kept usable near the left edge), and the node
-    // slope m that gives the mark's entry angle. Pixel slope at the node is off * m / approach.
+    // Per lane: how far out the bend starts, and the node slope m that gives the mark's entry
+    // angle. Pixel slope at the node is off * m / ap, so m = tan(angle) * ap / off. The window
+    // is widened where needed to keep m >= M_MIN (tall viewports), and never shorter than a
+    // floor scaled per lane, so a node near the left edge still bends and inner lanes still
+    // bend later than outer ones.
     for (var l = 0; l < 5; l++) {
-      var ap = Math.max(nodeX * BEND_FRAC[l], 160 * scale);
       var off = Math.abs(LANE_OFFSETS[l] * laneGap);
+      var tanA = Math.tan(ENTRY_ANGLE[l] * Math.PI / 180);
+      var ap = Math.max(nodeX * BEND_FRAC[l], 340 * scale * BEND_FRAC[l]);
+      if (off > 0) ap = Math.max(ap, M_MIN * off / tanA);
       laneApproach[l] = ap;
-      laneM[l] = off > 0 ? clamp(Math.tan(ENTRY_ANGLE[l] * Math.PI / 180) * ap / off, 0, M_MAX) : 0;
+      laneM[l] = off > 0 ? clamp(tanA * ap / off, M_MIN, M_MAX) : 0;
     }
   }
 
@@ -268,7 +278,9 @@
       x[i] = px; y[i] = py;
       layer[i] = depth < -0.3 ? 0 : depth > 0.3 ? 2 : 1;
     }
-    return { p: p, barLen: barLen };
+    frameState.p = p;
+    frameState.barLen = barLen;
+    return frameState;
   }
 
   function draw(state) {
