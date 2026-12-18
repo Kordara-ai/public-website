@@ -75,14 +75,17 @@
    *   knee, and the slope at the node is m. placeNode() widens each lane's bend window until
    *   m = M_MIN gives the mark's entry angle. The widening is capped at BEND_CAP times the node
    *   distance (or the edge floor), with BEND_FRAC as the minimum window. laneGap keeps its
-   *   normal value everywhere. Lanes that fall outside the canvas run off screen, and the
-   *   vertical wrap spans the lanes (wrapTop/wrapBot) so their agents are not wrapped away.
+   *   normal value everywhere. Lanes that fall outside the canvas run off screen, and committed
+   *   agents wrap outside the lanes (wrapTop/wrapBot) so they are not wrapped away; wanderers
+   *   still wrap at the canvas edge.
    * Alternatives: (1) Keep the Hermite with wider windows: the curvature jump is smaller but
    *   still there. (2) A pure parabola: constant curvature, but still a jump at the bend start.
    *   (3) Keep short windows and accept steep entries: m >= 2 is forced, see below.
-   * Rationale: A bend that leaves the lane with zero curvature and does not flatten before the
-   *   dot must end at least twice as steep as its average slope (m >= 2; m = 2 is the
-   *   parabola's slope). The entry angle is therefore set by the window length, and the ticket
+   * Rationale: In this family (as for a parabola), a curve that does not flatten before the dot
+   *   needs m >= 2: it ends at least twice as steep as its average slope. A profile whose last
+   *   stretch is straight could reach the angle with m near 1 and a shorter window, but it
+   *   no longer reads as one continuous curve into the dot. The entry angle is therefore set by
+   *   the window length, and the ticket
    *   ranks the smooth curve above exact angles. So m stays in [M_MIN, M_MAX] = [2, 4] (above 4
    *   the profile stops being monotonic and would invert), and the windows grow to meet the
    *   angle where the cap allows. When the cap binds (narrow viewports, a node near the left
@@ -90,16 +93,17 @@
    * Date: 2026-12-18
    * Ticket: KORD-205 (supersedes the KORD-202 profile)
    */
-  // Minimum bend window per lane, as a fraction of nodeX measured back from the node. The
-  // windows are usually widened past this to reach ENTRY_ANGLE (see placeNode()).
+  // Minimum bend window per lane, as a fraction of the reach measured back from the node (reach
+  // is nodeX, or EDGE_FLOOR * scale for a node near the left edge). The windows are usually
+  // widened past this to reach ENTRY_ANGLE (see placeNode()).
   var BEND_FRAC = [0.6, 0.5, 0.5, 0.5, 0.6];
-  var BEND_CAP = 1.3;                                    // widest window, x node distance (may start off screen)
+  var BEND_CAP = 1.3;                                    // widest window, x reach (may start off screen)
   var EDGE_FLOOR = 340;                                  // px at scale 1: window floor for a node near the left edge
   var ENTRY_ANGLE = [27, 16, 0, 16, 27];                 // degrees from horizontal at the node
   var M_MIN = 2, M_MAX = 4;
   var laneApproach = new Float32Array(5);                // px over which each lane bends
   var laneM = new Float32Array(5);                       // profile slope at the node, per lane
-  var wrapTop = -12, wrapBot = 12;                       // vertical wrap bounds, set in placeNode()
+  var wrapTop = 0, wrapBot = 0;                          // committed agents' wrap bounds; placeNode() sets them before the first step
   var frameState = { p: 0, barLen: 0 };                  // reused by step(): no per-frame allocation
 
   // Each stream is a cord with volume: agents sit at an angle around the cord's axis,
@@ -299,7 +303,11 @@
       } else if (px < -60) {
         px += W + 60;
       }
-      if (py < wrapTop) py += wrapBot - wrapTop; else if (py > wrapBot) py -= wrapBot - wrapTop;
+      // Committed agents wrap outside their lanes (which may run off screen); wanderers wrap at
+      // the canvas edge. Wrapping to the opposite bound (not by the span) means agents left
+      // outside the bounds after the node moves reappear at an edge, never mid-canvas.
+      var top = c > 0.001 ? wrapTop : -12, bot = c > 0.001 ? wrapBot : H + 12;
+      if (py < top) py = bot; else if (py > bot) py = top;
 
       x[i] = px; y[i] = py;
       layer[i] = depth < -0.3 ? 0 : depth > 0.3 ? 2 : 1;
