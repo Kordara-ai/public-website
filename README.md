@@ -58,3 +58,15 @@ Custom domain setup (one-off):
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu \
   --window-size=1200,630 --screenshot=assets/img/og.png tools/render-og.html
 ```
+
+## Regenerating the one-pager PDF
+
+`tools/render-one-pager.html` is the source of the A4 one-pager. Edit the copy there, never the PDF, then export it over `assets/pdf/Kordara one-pager draft.pdf`:
+
+```sh
+"/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu \
+  --virtual-time-budget=8000 --no-pdf-header-footer \
+  "--print-to-pdf=assets/pdf/Kordara one-pager draft.pdf" tools/render-one-pager.html
+```
+
+Check the export is still one page with no awkward line breaks. The page loads static Inter from rsms.me because Chrome's PDF export drops the weight of variable fonts.
