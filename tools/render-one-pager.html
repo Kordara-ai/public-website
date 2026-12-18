@@ -18,6 +18,7 @@ Ticket: KORD-203
 <link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 <style>
 @page{size:A4;margin:0}
+/* Colours follow the brand tokens in assets/css/site.css */
 :root{--navy:#0F1B2D;--teal:#2A9D8F;--ink:#0F1B2D;--body:#1F2937;--muted:#4B5563;--rule:#D9DDE3;--flag:#FCE38A}
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
@@ -33,8 +34,8 @@ header{display:flex;align-items:center;height:116px;padding-top:12px}
 .brand span{font-size:26px;font-weight:500;letter-spacing:.3em}
 
 /* Hero: fixed height so the sections below keep their positions whatever the headline length */
-.hero{position:relative;height:215px}
-.hero h1{font-size:40px;line-height:1.08;letter-spacing:-.025em;max-width:405px}
+.hero{position:relative;min-height:215px}
+.hero h1{font-size:40px;line-height:1.08;font-weight:700;letter-spacing:-.025em;max-width:405px}
 .hero .intro{margin-top:18px;max-width:400px;font-size:14.5px;line-height:21px;color:var(--body)}
 .hero svg{position:absolute;right:56px;top:4px;width:262px;height:212px}
 
@@ -51,17 +52,18 @@ h2{font-size:19px;font-weight:500;letter-spacing:-.01em}
 .step p{margin-top:3px;font-size:14px;line-height:20px;color:var(--body)}
 
 /* Two columns */
-.cols{display:grid;grid-template-columns:1fr 1fr;gap:0 52px;margin-top:40px}
-.qs p{margin-top:13px;font-size:15.5px;line-height:22.5px;color:var(--ink);max-width:270px}
+/* Narrow left column, wide right one, as in the original draft */
+.cols{display:grid;grid-template-columns:280px 1fr;gap:0 38px;margin-top:40px}
+.qs p{margin-top:13px;font-size:15.5px;line-height:22.5px;color:var(--ink);max-width:258px}
 .qs h2+p{margin-top:16px}
-.trust p{margin-top:9px;font-size:14px;line-height:21px;color:var(--body)}
+.trust p{margin-top:9px;font-size:14px;line-height:21px;color:var(--body);max-width:342px}
 .trust h2+p{margin-top:16px}
 .trust b{font-weight:600;color:var(--ink)}
 
 /* Call to action band */
-.cta{margin-top:auto;background:var(--navy);color:#fff;display:grid;grid-template-columns:1fr 1fr;gap:0 52px;align-items:center;height:144px}
+.cta{margin-top:auto;background:var(--navy);color:#fff;display:grid;grid-template-columns:280px 1fr;gap:0 38px;align-items:center;height:144px}
 .cta h2{color:#fff;font-size:27.5px;line-height:1.15;font-weight:500}
-.cta p{font-size:14px;line-height:21px;color:#E5E9EF}
+.cta p{font-size:14px;line-height:21px;color:#E5E9EF;max-width:334px}
 .cta p b{display:block;margin-top:8px;color:#fff;font-weight:600}
 
 /* Footer */

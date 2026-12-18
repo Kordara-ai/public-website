@@ -69,4 +69,11 @@ Custom domain setup (one-off):
   "--print-to-pdf=assets/pdf/Kordara one-pager draft.pdf" tools/render-one-pager.html
 ```
 
-Check the export is still one page with no awkward line breaks. The page loads static Inter from rsms.me because Chrome's PDF export drops the weight of variable fonts.
+Run it from the repo root (the paths are relative). It needs network access: the page loads static Inter from rsms.me, because Chrome's PDF export drops the weight of variable fonts. If the font fails to load, Chrome falls back to a system font without warning, so check the export embeds Inter:
+
+```sh
+grep -a -o "FontName */[A-Za-z0-9+_-]*" "assets/pdf/Kordara one-pager draft.pdf"
+# expect Inter-Regular, Inter-Medium, Inter-SemiBold and Inter-Bold
+```
+
+Then check it is still one page with no awkward line breaks.
