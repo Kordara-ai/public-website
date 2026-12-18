@@ -5,21 +5,37 @@ ARCHITECTURAL DECISION: One-pager source lives in the repo as HTML
 Context: The one-pager existed only as an exported PDF with no editable source in the repo,
   so copy changes could not be made without editing the PDF directly.
 Decision: Rebuild it as this A4 HTML page (same pattern as render-og.html) and export it to
-  assets/pdf/Kordara one-pager draft.pdf with headless Chrome (command in README.md).
+  assets/pdf/Kordara one-pager.pdf with headless Chrome (command in README.md).
 Alternatives: Keep editing an external design file and committing only the PDF export.
 Rationale: Later copy changes become one-line edits that can be reviewed in a diff, and the page
   reuses the site's brand tokens and mark.
 Date: 2026-12-18
 Ticket: KORD-203
 -->
+<!--
+ARCHITECTURAL DECISION: Self-host static Inter for the one-pager
+
+Context: The page loaded Inter from rsms.me, so exports needed network access and Chrome fell back
+  to a system font without warning when the font failed to load.
+Decision: Serve the four static weights the page uses (400, 500, 600, 700) from assets/fonts,
+  taken unmodified from the official Inter 4.1 release (SIL OFL 1.1, licence alongside).
+Alternatives: Keep the rsms.me stylesheet; use Google Fonts files (subsetted, may drop glyphs);
+  use the variable font (Chrome's PDF export drops its weight axis).
+Rationale: Exports work offline and always embed Inter, from the font's own release files.
+Date: 2026-12-18
+Ticket: KORD-204
+-->
 <html lang="en-GB"><head><meta charset="utf-8">
 <title>Kordara one-pager</title>
-<!-- Static (per-weight) Inter: Chrome's PDF export drops the weight axis of variable fonts -->
-<link rel="stylesheet" href="https://rsms.me/inter/inter.css">
 <style>
+/* Static (per-weight) Inter: Chrome's PDF export drops the weight axis of variable fonts */
+@font-face{font-family:Inter;font-style:normal;font-weight:400;src:url("../assets/fonts/Inter-Regular.woff2") format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:500;src:url("../assets/fonts/Inter-Medium.woff2") format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:600;src:url("../assets/fonts/Inter-SemiBold.woff2") format("woff2")}
+@font-face{font-family:Inter;font-style:normal;font-weight:700;src:url("../assets/fonts/Inter-Bold.woff2") format("woff2")}
 @page{size:A4;margin:0}
 /* Colours follow the brand tokens in assets/css/site.css */
-:root{--navy:#0F1B2D;--teal:#2A9D8F;--ink:#0F1B2D;--body:#1F2937;--muted:#4B5563;--rule:#D9DDE3;--flag:#FCE38A}
+:root{--navy:#0F1B2D;--teal:#2A9D8F;--ink:#0F1B2D;--body:#1F2937;--muted:#4B5563;--rule:#D9DDE3}
 *{box-sizing:border-box}
 html,body{margin:0;background:#fff;color:var(--ink);font-family:Inter,system-ui,sans-serif;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 .page{position:relative;width:210mm;height:297mm;overflow:hidden;display:flex;flex-direction:column}
@@ -67,9 +83,10 @@ h2{font-size:19px;font-weight:500;letter-spacing:-.01em}
 .cta p b{display:block;margin-top:8px;color:#fff;font-weight:600}
 
 /* Footer */
-footer.inner{display:grid;grid-template-columns:1fr 1fr 1fr;gap:0 30px;height:94px;padding-top:24px;font-size:13px;line-height:19px;color:var(--body)}
+/* Contact column sizes to its content so the email and phone stay on one line */
+footer.inner{display:grid;grid-template-columns:1fr 1fr auto;gap:0 30px;height:94px;padding-top:24px;font-size:13px;line-height:19px;color:var(--body)}
 footer b{font-weight:600;color:var(--ink)}
-.flag{background:var(--flag);padding:0 3px}
+footer div:last-child{white-space:nowrap}
 </style></head>
 <body><div class="page">
 
@@ -96,16 +113,16 @@ footer b{font-weight:600;color:var(--ink)}
 
 <section class="cols inner">
   <div class="qs">
-    <h2>Questions in health</h2>
-    <p>How might demand for mental health care shift across communities?</p>
-    <p>How might patients and clinicians take up a new pathway?</p>
-    <p>How might different groups respond to a change in local services?</p>
+    <h2>Questions you could ask</h2>
+    <p>How might customers respond to a change in price or product?</p>
+    <p>How might staff take up a new way of working?</p>
+    <p>How might different communities respond to a change in local services?</p>
   </div>
   <div class="trust">
     <h2>Built to be trusted</h2>
-    <p><b>Synthetic populations.</b> Modelled on official statistics to reflect communities, not to copy individuals.</p>
+    <p><b>Synthetic populations.</b> Modelled on official statistics to reflect real groups of people, not to copy individuals.</p>
     <p><b>Simply start.</b> A first test needs only the background to your question.</p>
-    <p><b>Your governance leads.</b> For health work, we aim to use approved, de-identified data under the trust’s own rules.</p>
+    <p><b>Your governance leads.</b> Where we use your data, it is approved and de-identified, and handled under your own rules.</p>
     <p><b>Plain about limits.</b> We tell you how confident we are, and what we can’t say.</p>
   </div>
 </section>
@@ -117,8 +134,8 @@ footer b{font-weight:600;color:var(--ink)}
 
 <footer class="inner">
   <div><b>Christian Fitz-Gibbon</b><br>Co-founder, commercial<br>30+ years in software</div>
-  <div><b>Will Hirsch</b><br>Co-founder, technical<br><span class="flag">[Will’s credential]</span></div>
-  <div><b>kordara.ai</b> · Oxford, UK<br><span class="flag">[email]</span> · <span class="flag">[phone]</span><br><span class="flag">[company name and number]</span></div>
+  <div><b>Will Hirsch</b><br>Co-founder, technical<br>Data Science Specialist</div>
+  <div><b>kordara.ai</b> · Oxford, UK<br>hello@kordara.ai · +44 (0)7720 935772<br>17635872 - Kordara Limited</div>
 </footer>
 
 </div>

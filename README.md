@@ -61,18 +61,18 @@ Custom domain setup (one-off):
 
 ## Regenerating the one-pager PDF
 
-`tools/render-one-pager.html` is the source of the A4 one-pager. Edit the copy there, never the PDF, then export it over `assets/pdf/Kordara one-pager draft.pdf`:
+`tools/render-one-pager.html` is the source of the A4 one-pager. Edit the copy there, never the PDF, then export it over `assets/pdf/Kordara one-pager.pdf`:
 
 ```sh
 "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --headless --disable-gpu \
   --virtual-time-budget=8000 --no-pdf-header-footer \
-  "--print-to-pdf=assets/pdf/Kordara one-pager draft.pdf" tools/render-one-pager.html
+  "--print-to-pdf=assets/pdf/Kordara one-pager.pdf" tools/render-one-pager.html
 ```
 
-Run it from the repo root (the paths are relative). It needs network access: the page loads static Inter from rsms.me, because Chrome's PDF export drops the weight of variable fonts. If the font fails to load, Chrome falls back to a system font without warning, so check the export embeds Inter:
+Run it from the repo root (the paths are relative). It works offline: the page loads static Inter from `assets/fonts/` (the official Inter release, SIL OFL 1.1; licence in `assets/fonts/LICENSE.txt`). It uses the static weights because Chrome's PDF export drops the weight of variable fonts. If a font file fails to load, Chrome falls back to a system font without warning, so check the export embeds Inter:
 
 ```sh
-grep -a -o "FontName */[A-Za-z0-9+_-]*" "assets/pdf/Kordara one-pager draft.pdf"
+grep -a -o "FontName */[A-Za-z0-9+_-]*" "assets/pdf/Kordara one-pager.pdf"
 # expect Inter-Regular, Inter-Medium, Inter-SemiBold and Inter-Bold
 ```
 
