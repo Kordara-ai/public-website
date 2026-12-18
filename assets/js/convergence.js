@@ -39,7 +39,7 @@
   var finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
 
   var W = 0, H = 0, dpr = 1, scale = 1;
-  var nodeX = 0, nodeY = 0, laneGap = 0, approach = 1;
+  var nodeX = 0, nodeY = 0, laneGap = 0;
   var N = 0;
   var x, y, vx, vy, spd, susc, lane, phase, rad, layer, onBar;
 
@@ -59,6 +59,37 @@
 
   // Five lanes echo the mark's five curves.
   var LANE_OFFSETS = [-2, -1, 0, 1, 2];
+
+  /*
+   * ARCHITECTURAL DECISION: Lane shape follows the mark's beziers
+   *
+   * Context: Each stream should read as the matching stroke in mark.svg: flat in its own
+   *   lane for most of the way in, bending late, and entering the node at an angle
+   *   (outer strokes end at about 27 degrees, inner at about 16). One bend window over 80% of
+   *   the node distance, with a quadratic profile, made the swarm a funnel of diagonals.
+   * Decision: Each lane has its own bend window (BEND_FRAC of nodeX) and a cubic Hermite
+   *   offset profile, flat where the bend starts and with slope m at the node. placeNode()
+   *   solves m per lane so the entry angle hits ENTRY_ANGLE.
+   * Alternatives: A fixed m of about 1 is simpler, but the entry angle then drifts with aspect
+   *   ratio and with lanes squeezed near the top or bottom edge.
+   * Rationale: The acceptance criteria name angles, and solving m holds them at the default
+   *   node position on desktop. m is kept in [M_MIN, M_MAX]: below about 0.7 the curve plunges
+   *   mid-bend and flattens just before the dot (an S, not the mark), so on tall viewports the
+   *   window is widened instead; above 3 the profile is no longer monotonic and would invert,
+   *   so near the top or bottom edge the entry angle comes in under target.
+   * Date: 2026-12-18
+   * Ticket: KORD-202
+   */
+  // Bend window per lane, as a fraction of nodeX measured back from the node (the ticket's
+  // "fraction of the way out from the node"). The profile leaves the lane with zero slope, so
+  // the bend becomes visible about 12% inside the window: these put the visible bend at
+  // about 41% (outer) and 30% (inner) of the way out from the node.
+  var BEND_FRAC = [0.47, 0.34, 0.34, 0.34, 0.47];
+  var ENTRY_ANGLE = [27, 16, 0, 16, 27];                 // degrees from horizontal at the node
+  var M_MIN = 0.7, M_MAX = 2.9;
+  var laneApproach = new Float32Array(5);                // px over which each lane bends
+  var laneM = new Float32Array(5);                       // Hermite slope at the node, per lane
+  var frameState = { p: 0, barLen: 0 };                  // reused by step(): no per-frame allocation
 
   // Each stream is a cord with volume: agents sit at an angle around the cord's axis,
   // and that angle twists along the cord (and slowly over time) like a rope.
@@ -100,8 +131,19 @@
       var room = Math.min(nodeY, H - nodeY) - 16 * scale;
       laneGap = clamp(room / 2, laneGap * 0.3, laneGap);
     }
-    // Horizontal distance over which lanes bend into the node (kept usable near the left edge).
-    approach = Math.max(nodeX * 0.8, 160 * scale);
+    // Per lane: how far out the bend starts, and the node slope m that gives the mark's entry
+    // angle. Pixel slope at the node is off * m / ap, so m = tan(angle) * ap / off. The window
+    // is widened where needed to keep m >= M_MIN (tall viewports), and never shorter than a
+    // floor scaled per lane, so a node near the left edge still bends and inner lanes still
+    // bend later than outer ones.
+    for (var l = 0; l < 5; l++) {
+      var off = Math.abs(LANE_OFFSETS[l] * laneGap);
+      var tanA = Math.tan(ENTRY_ANGLE[l] * Math.PI / 180);
+      var ap = Math.max(nodeX * BEND_FRAC[l], 340 * scale * BEND_FRAC[l]);
+      if (off > 0) ap = Math.max(ap, M_MIN * off / tanA);
+      laneApproach[l] = ap;
+      laneM[l] = off > 0 ? clamp(tanA * ap / off, M_MIN, M_MAX) : 0;
+    }
   }
 
   function allocate(n) {
@@ -165,22 +207,24 @@
       if (c > 0.001) {
         var dx, dy, len, cs = (1.6 + spd[i] * 1.3) * scale;
         if (px < nodeX) {
-          // Approach along a lane: horizontal when far, bending into the node only near the
-          // end, like the curves in the mark. The lane's remaining offset from the node is
-          // g(u) = 1 - (1 - u)^2 of its full offset (u = 1 at the lane's start, 0 at the
-          // node), which tracks the mark's beziers: lanes stay visibly apart almost all
-          // the way in and meet at the dot rather than well before it.
+          // Approach along a lane: flat in the lane until its bend window, then bending into
+          // the node, like the curves in the mark. The lane's remaining offset from the node
+          // is g(u) of its full offset (u = 1 where the bend starts, 0 at the node), a cubic
+          // Hermite with g(1) = 1, g'(1) = 0 (flat at the bend start), g(0) = 0 and
+          // g'(0) = m (the angled entry): g = m*u*(1-u)^2 + u^2*(3-2u).
+          var ln = lane[i], ap = laneApproach[ln], m = laneM[ln];
           dx = nodeX - px;
-          var u = clamp(dx / approach, 0, 1);
-          var g = 1 - (1 - u) * (1 - u);
+          var u = clamp(dx / ap, 0, 1), v = 1 - u;
+          var g = m * u * v * v + u * u * (3 - 2 * u);
+          var gp = m * v * (1 - 3 * u) + 6 * u * v;      // dg/du
           // Own place in the cord: an angle around its axis that twists along it. The cord
           // tapers as it nears the node so the five meet cleanly at the dot.
           var theta = phase[i] + px * cordTwist + t * CORD_SPIN;
           var cr = rad[i] * CORD_RADIUS * laneGap * (0.35 + 0.65 * u);
           var cosT = Math.cos(theta), sinT = Math.sin(theta);
-          var off = laneY(lane[i]) - nodeY + cosT * cr;
+          var off = laneY(ln) - nodeY + cosT * cr;
           var aimY = nodeY + off * g;
-          var slope = -off * 2 * (1 - u) / approach        // path tangent (dy per dx)
+          var slope = -off * gp / ap                         // path tangent (dy per dx)
                     - sinT * cr * cordTwist * g;             // plus the twist around the cord
           dx = 1;
           dy = slope + (aimY - py) * 0.02;                // follow the curve, correct drift
@@ -234,7 +278,9 @@
       x[i] = px; y[i] = py;
       layer[i] = depth < -0.3 ? 0 : depth > 0.3 ? 2 : 1;
     }
-    return { p: p, barLen: barLen };
+    frameState.p = p;
+    frameState.barLen = barLen;
+    return frameState;
   }
 
   function draw(state) {
