@@ -1,0 +1,9 @@
+# SDLC skills symlinked by sdlc-markdown/install.py; re-run it to restore them.
+/00-run-sdlc
+/01-investigate-task
+/02-start-task
+/03-dev-execute
+/04-reconcile-work
+/05-create-pr
+/06-pr-review
+/07-complete-task
