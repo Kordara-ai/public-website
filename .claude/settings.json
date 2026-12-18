@@ -1,0 +1,9 @@
+{
+  "permissions": {
+    "allow": [
+      "mcp__Atlassian__getJiraIssue",
+      "mcp__Atlassian__discover",
+      "mcp__Atlassian__executeRead"
+    ]
+  }
+}
