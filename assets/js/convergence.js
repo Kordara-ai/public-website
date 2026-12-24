@@ -64,11 +64,8 @@
    * ARCHITECTURAL DECISION: Gradual lane bend and off-screen lanes
    *
    * Context: Each stream should read as the matching stroke in mark.svg, entering the node at
-   *   an angle (outer strokes at about 27 degrees, inner at about 16). KORD-202 used short bend
-   *   windows and a cubic Hermite profile. That profile jumps from zero curvature (the flat
-   *   lane) to its peak curvature right where the bend starts, so the bend read as a corner.
-   *   Near the top or bottom edge, placeNode() also squeezed laneGap to keep all five lanes on
-   *   screen, which compressed the swarm.
+   *   an angle (outer strokes at about 27 degrees, inner at about 16). The bend must not read as
+   *   a corner, and a node near the top or bottom edge must not compress the swarm.
    * Decision: The remaining offset of each lane is g(u) of its full offset, where u = 1 at the
    *   bend start and u = 0 at the node. With v = 1 - u, g = 1 - (4-m)v^3 - (m-3)v^4. Value,
    *   slope and curvature are all continuous with the flat lane, so the bend eases in with no
@@ -78,18 +75,19 @@
    *   normal value everywhere. Lanes that fall outside the canvas run off screen, and committed
    *   agents wrap outside the lanes (wrapTop/wrapBot) so they are not wrapped away; wanderers
    *   still wrap at the canvas edge.
-   * Alternatives: (1) Keep the Hermite with wider windows: the curvature jump is smaller but
-   *   still there. (2) A pure parabola: constant curvature, but still a jump at the bend start.
-   *   (3) Let the windows grow until the entry angles are exact (cap 1.3, m >= 2): on desktop
-   *   they then span the whole approach, no flat run is left, and the swarm is a funnel again.
+   * Alternatives: (1) A cubic Hermite profile: it jumps from zero curvature (the flat lane) to
+   *   its peak curvature right where the bend starts, so the bend reads as a corner; wider
+   *   windows make the jump smaller but do not remove it. (2) A pure parabola: constant
+   *   curvature, but also a jump at the bend start. (3) Let the windows grow until the entry
+   *   angles are exact (cap 1.3, m >= 2): on desktop they then span the whole approach, no flat
+   *   run is left, and the swarm is a funnel. (4) Squeeze laneGap near the top or bottom edge to
+   *   keep all five lanes on screen: this compresses the swarm.
    * Rationale: The flat run and the smooth bend matter more than exact entry angles. The caps
-   *   sit between KORD-202's short windows and the full-width ones, so at the default node the
-   *   entries are somewhat steeper than the mark (about 32 degrees outer and 22 inner at
+   *   stop the windows short of the whole approach at the default node, so its entries are
+   *   somewhat steeper than the mark (about 32 degrees outer and 22 inner at
    *   1440x900, more on narrow viewports). Below m = 2 the curve straightens just before the
    *   dot, as the mark's own strokes do; at M_MIN = 1.6 that is slight and does not read as an
    *   S. Above m = 4 the profile stops being monotonic and would invert.
-   * Date: 2026-12-18
-   * Ticket: KORD-205 (supersedes the KORD-202 profile)
    */
   // Minimum bend window per lane, as a fraction of the reach measured back from the node (reach
   // is nodeX, or EDGE_FLOOR * scale for a node near the left edge). The windows are usually
