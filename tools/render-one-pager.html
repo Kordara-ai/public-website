@@ -2,28 +2,24 @@
 <!--
 ARCHITECTURAL DECISION: One-pager source lives in the repo as HTML
 
-Context: The one-pager existed only as an exported PDF with no editable source in the repo,
-  so copy changes could not be made without editing the PDF directly.
-Decision: Rebuild it as this A4 HTML page (same pattern as render-og.html) and export it to
+Context: An exported PDF alone has no editable source, so copy changes would mean editing the
+  PDF directly.
+Decision: The source is this A4 HTML page (same pattern as render-og.html), exported to
   assets/pdf/Kordara one-pager.pdf with headless Chrome (command in README.md).
-Alternatives: Keep editing an external design file and committing only the PDF export.
-Rationale: Later copy changes become one-line edits that can be reviewed in a diff, and the page
+Alternatives: Edit an external design file and commit only the PDF export.
+Rationale: Copy changes are one-line edits that can be reviewed in a diff, and the page
   reuses the site's brand tokens and mark.
-Date: 2026-12-18
-Ticket: KORD-203
 -->
 <!--
 ARCHITECTURAL DECISION: Self-host static Inter for the one-pager
 
-Context: The page loaded Inter from rsms.me, so exports needed network access and Chrome fell back
-  to a system font without warning when the font failed to load.
+Context: Loading Inter from the web would make exports need network access, and Chrome falls back
+  to a system font without warning when a font fails to load.
 Decision: Serve the four static weights the page uses (400, 500, 600, 700) from assets/fonts,
   taken unmodified from the official Inter 4.1 release (SIL OFL 1.1, licence alongside).
-Alternatives: Keep the rsms.me stylesheet; use Google Fonts files (subsetted, may drop glyphs);
+Alternatives: Load Inter from rsms.me; use Google Fonts files (subsetted, may drop glyphs);
   use the variable font (Chrome's PDF export drops its weight axis).
 Rationale: Exports work offline and always embed Inter, from the font's own release files.
-Date: 2026-12-18
-Ticket: KORD-204
 -->
 <html lang="en-GB"><head><meta charset="utf-8">
 <title>Kordara one-pager</title>
@@ -43,7 +39,7 @@ html,body{margin:0;background:#fff;color:var(--ink);font-family:Inter,system-ui,
 p{margin:0}
 h1,h2,h3{margin:0;font-weight:600;color:var(--ink)}
 
-/* Header: wordmark only; the strapline moved into the hero (KORD-203) */
+/* Header: wordmark only; the strapline is in the hero */
 header{display:flex;align-items:center;height:116px;padding-top:12px}
 .brand{display:flex;align-items:center;gap:16px;color:var(--navy)}
 .brand img{width:60px;height:auto;display:block}
@@ -68,7 +64,7 @@ h2{font-size:19px;font-weight:500;letter-spacing:-.01em}
 .step p{margin-top:3px;font-size:14px;line-height:20px;color:var(--body)}
 
 /* Two columns */
-/* Narrow left column, wide right one, as in the original draft */
+/* Narrow left column, wide right one */
 .cols{display:grid;grid-template-columns:280px 1fr;gap:0 38px;margin-top:40px}
 .qs p{margin-top:13px;font-size:15.5px;line-height:22.5px;color:var(--ink);max-width:258px}
 .qs h2+p{margin-top:16px}
